@@ -265,7 +265,8 @@ const Group: FC = () => {
   };
 
   /**
-   * 处理分组栏快捷键：Cmd/Ctrl+Q 切换范围，左右键切分类，Tab / Shift+Tab 仅在可见自定义分组间循环。
+   * 处理分组栏快捷键：Cmd/Ctrl+Q 切换范围，Tab / Shift+Tab 切换文件类型分类。
+   * 左右键不再切分类，交还给搜索框（光标移动）或列表导航，避免与搜索输入抢焦点。
    */
   const handleKeyDown = (event: KeyboardEvent) => {
     const eventModifierPressed = event.metaKey || event.ctrlKey;
@@ -277,29 +278,10 @@ const Group: FC = () => {
       return;
     }
 
-    if (
-      (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
-      !shouldUseNativeHorizontalNavigation(event)
-    ) {
-      event.preventDefault();
-      selectAdjacentCategory(event.key === "ArrowLeft" ? -1 : 1);
-
-      return;
-    }
-
     if (event.key !== "Tab") return;
 
     event.preventDefault();
-
-    const nextGroupId = selectAdjacentCustomGroup(
-      visibleCustomGroups,
-      groupId,
-      event.shiftKey,
-    );
-
-    if (!nextGroupId) return;
-
-    toggleCustomGroup(nextGroupId);
+    selectAdjacentCategory(event.shiftKey ? -1 : 1);
   };
 
   useKeyboardEvent("keydown", handleKeyDown);
@@ -960,48 +942,6 @@ function isCategoryGroup(value: unknown): value is CategoryFilterValue {
   return CATEGORY_GROUP_OPTIONS.some((option) => {
     return option.value === value;
   });
-}
-
-/**
- * 在可见自定义分组间前后循环；当前未选中分组时，正向取第一个，反向取最后一个。
- */
-function selectAdjacentCustomGroup(
-  groups: ClipboardGroupRecord[],
-  groupId: string | null,
-  reverse: boolean,
-) {
-  if (groups.length === 0) return null;
-
-  const currentIndex = groupId
-    ? groups.findIndex((record) => {
-        return record.id === groupId;
-      })
-    : -1;
-
-  if (reverse) {
-    if (currentIndex === -1) return groups[groups.length - 1]?.id ?? null;
-
-    return (
-      groups[(currentIndex - 1 + groups.length) % groups.length]?.id ?? null
-    );
-  }
-
-  if (currentIndex === -1) return groups[0]?.id ?? null;
-
-  return groups[(currentIndex + 1) % groups.length]?.id ?? null;
-}
-
-/**
- * 判断左右键是否应交给输入控件原生光标导航。
- */
-function shouldUseNativeHorizontalNavigation(event: KeyboardEvent) {
-  const target = event.target;
-  if (!(target instanceof HTMLElement)) return false;
-
-  const tagName = target.tagName.toLowerCase();
-  if (target.isContentEditable) return true;
-
-  return tagName === "input" || tagName === "textarea";
 }
 
 /**

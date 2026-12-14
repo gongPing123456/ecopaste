@@ -40,11 +40,14 @@ export const useKeyboardEvent = (
   const handlerRef = useLatest(handler);
 
   const handleBrowserEvent = (event: KeyboardEvent) => {
-    if (isWindowsClipboardWindow) {
-      const editableTarget = findEditableElement(event.target);
-      if (editableTarget) {
-        if (!shouldHandoffEditableKeyboard(editableTarget, event)) return;
+    const editableTarget = findEditableElement(event.target);
+    if (editableTarget) {
+      if (!shouldHandoffEditableKeyboard(editableTarget, event)) return;
 
+      // Windows 剪贴板窗口 focusable=false，输入框聚焦是「临时编辑态」，方向键等
+      // 交还键必须 blur 才能让后续按键走低级钩子；macOS 保留焦点，放行事件即可，
+      // 这样导航列表后仍能继续在搜索框打字。
+      if (isWindowsClipboardWindow) {
         editableTarget.blur();
       }
     }

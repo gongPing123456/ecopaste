@@ -149,7 +149,10 @@ const Header: FC = () => {
       clearSearch();
     }
 
-    if (!settings.clipboard.search.defaultFocus) {
+    if (
+      !settings.clipboard.search.defaultFocus &&
+      !settings.clipboard.search.typeToSearch
+    ) {
       blurSearch();
 
       return;

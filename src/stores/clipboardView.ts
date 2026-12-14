@@ -24,16 +24,18 @@ export const clipboardViewState = proxy<ClipboardViewState>({
 
 interface ClipboardSearchInputState {
   /**
-   * 待注入搜索框的首字符：焦点不在搜索框时用户直接敲下的可打印字符。
-   * SearchInput 监听它完成「聚焦 + 注入」后置回 null。
+   * 同步聚焦搜索框的函数引用，由 SearchInput 挂载时写入、卸载时清空。
+   * List 在「直接输入搜索」拦截到文字键时同步调用它，让焦点在 keydown 阶段
+   * 就落到搜索框，随后的字符与 IME 组合都由 input 原生处理。
    */
-  injectText: string | null;
+  focus: (() => void) | null;
 }
 
 /**
- * 搜索框注入信号：与 `clipboardViewState` 解耦，避免 List 对其全量 snapshot
- * 的副作用（清空选中态 / 关闭预览）被注入字符反复触发。
+ * 搜索框聚焦句柄：与 `clipboardViewState` 解耦，避免 List 对其全量 snapshot
+ * 的副作用（清空选中态 / 关闭预览）被反复触发。用函数引用而非状态信号，
+ * 保证 List 能在 keydown 处理器内同步聚焦，无需等待 React 渲染。
  */
 export const clipboardSearchInputState = proxy<ClipboardSearchInputState>({
-  injectText: null,
+  focus: null,
 });

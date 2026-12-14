@@ -599,8 +599,10 @@ const List: FC = () => {
       isTypeToSearchKey(event) &&
       !isEditableTarget(document.activeElement)
     ) {
-      event.preventDefault();
-      clipboardSearchInputState.injectText = event.key;
+      // 同步聚焦搜索框并放行按键：焦点在 keydown 阶段就落到 input，随后的
+      // 字符插入与 IME 组合都由 input 原生处理。不 preventDefault，中文输入法
+      // 从第一个字母起就能正常弹出候选。
+      clipboardSearchInputState.focus?.();
 
       return;
     }
