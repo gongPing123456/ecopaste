@@ -144,6 +144,7 @@ export interface History {
 export interface Search {
   defaultFocus: boolean;
   clearOnHide: boolean;
+  typeToSearch: boolean;
 }
 
 export interface Window {

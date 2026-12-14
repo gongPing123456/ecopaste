@@ -514,6 +514,10 @@
             "useCountDesc": "使用频率"
           },
           "title": "默认排序方式"
+        },
+        "typeToSearch": {
+          "description": "焦点不在搜索框时，直接输入字符会自动聚焦搜索框并开始搜索。",
+          "title": "直接输入即可搜索"
         }
       },
       "sensitive": {

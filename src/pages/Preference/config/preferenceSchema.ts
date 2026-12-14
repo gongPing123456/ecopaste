@@ -234,6 +234,15 @@ export const preferenceTabs: PreferenceTab[] = [
             },
           },
           {
+            control: { type: "switch" },
+            id: "search.typeToSearch",
+            keywords: ["search", "type", "input", "keyboard"],
+            path: ["clipboard", "search", "typeToSearch"],
+            value: (settings) => {
+              return settings.clipboard.search.typeToSearch;
+            },
+          },
+          {
             control: { options: CLIPBOARD_SORT_OPTIONS, type: "select" },
             id: "search.sort",
             keywords: ["sort", "frequency", "usage", "created", "updated"],

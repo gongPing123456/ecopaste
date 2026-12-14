@@ -8,10 +8,11 @@ use tauri::{AppHandle, Emitter};
 use winapi::shared::minwindef::{LPARAM, LRESULT, UINT, WPARAM};
 use winapi::um::processthreadsapi::GetCurrentThreadId;
 use winapi::um::winuser::{
-    CallNextHookEx, GetAsyncKeyState, GetMessageW, PostThreadMessageW, SetWindowsHookExW,
-    UnhookWindowsHookEx, KBDLLHOOKSTRUCT, MSG, VK_BACK, VK_CONTROL, VK_DELETE, VK_DOWN, VK_ESCAPE,
-    VK_LCONTROL, VK_LEFT, VK_RCONTROL, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
-    WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP, WM_QUIT, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    CallNextHookEx, GetAsyncKeyState, GetKeyboardLayout, GetKeyboardState, GetMessageW,
+    MapVirtualKeyW, PostThreadMessageW, SetWindowsHookExW, ToUnicodeEx, UnhookWindowsHookEx,
+    KBDLLHOOKSTRUCT, MSG, VK_BACK, VK_CONTROL, VK_DELETE, VK_DOWN, VK_ESCAPE, VK_LCONTROL, VK_LEFT,
+    VK_MENU, VK_RCONTROL, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP, WH_KEYBOARD_LL,
+    WM_KEYDOWN, WM_KEYUP, WM_QUIT, WM_SYSKEYDOWN, WM_SYSKEYUP,
 };
 
 use super::NAV_EVENT;
@@ -57,6 +58,56 @@ fn nav_key(vk: u32) -> Option<&'static str> {
         VK_ESCAPE => Some("Escape"),
         VK_TAB => Some("Tab"),
         _ => None,
+    }
+}
+
+/// 把虚拟键码还原成当前键盘布局下的可打印字符（含 Shift 大小写）。
+/// 仅处理 ASCII 可打印字符；返回 `None` 表示非字符键或转换失败。
+/// 中文 IME 组合产生的字符不经过此路径（低级钩子只看到原始 vkCode）。
+fn printable_char(vk: u32) -> Option<char> {
+    // 修饰键自身不产生字符。
+    if matches!(
+        vk as i32,
+        VK_CONTROL
+            | VK_LCONTROL
+            | VK_RCONTROL
+            | VK_SHIFT
+            | VK_MENU
+            | VK_BACK
+            | VK_DELETE
+            | VK_RETURN
+            | VK_ESCAPE
+            | VK_TAB
+            | VK_SPACE
+    ) {
+        return None;
+    }
+
+    unsafe {
+        let layout = GetKeyboardLayout(0);
+        let mut key_state: [u8; 256] = [0; 256];
+        if GetKeyboardState(key_state.as_mut_ptr()) == 0 {
+            return None;
+        }
+
+        let scan_code = MapVirtualKeyW(vk, 0);
+        let mut buf = [0u16; 4];
+        // ToUnicodeEx 可能改变 key_state（如处理死键），因此用副本探测。
+        let count = ToUnicodeEx(
+            vk,
+            scan_code,
+            key_state.as_ptr(),
+            buf.as_mut_ptr(),
+            4,
+            0,
+            layout,
+        );
+
+        if count != 1 {
+            return None;
+        }
+
+        char::from_u32(buf[0] as u32).filter(|ch| ch.is_ascii())
     }
 }
 
@@ -233,6 +284,27 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
                 .expect("consumed keys poisoned")
                 .insert(vk);
             return 1;
+        }
+
+        // 「直接输入即可搜索」：非编辑态下把可打印 ASCII 字符键转成字符 emit 给前端，
+        // 前端 List 据此聚焦搜索框并写入。Ctrl 组合已在上方 `ctrl_shortcut_key` 处理过。
+        if !ctrl_down {
+            if let Some(ch) = printable_char(vk) {
+                if let Some(app) = APP_HANDLE.get() {
+                    if let Err(err) = app.emit(
+                        NAV_EVENT,
+                        json!({ "type": "keydown", "key": ch.to_string() }),
+                    ) {
+                        log::warn!("emit nav event failed: {err:?}");
+                    }
+                }
+
+                consumed_keys()
+                    .lock()
+                    .expect("consumed keys poisoned")
+                    .insert(vk);
+                return 1;
+            }
         }
     } else if msg == WM_KEYUP || msg == WM_SYSKEYUP {
         if let Some(preview_key) = preview_key {

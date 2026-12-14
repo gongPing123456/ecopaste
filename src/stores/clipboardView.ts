@@ -21,3 +21,19 @@ export const clipboardViewState = proxy<ClipboardViewState>({
   keyword: "",
   range: "all",
 });
+
+interface ClipboardSearchInputState {
+  /**
+   * 待注入搜索框的首字符：焦点不在搜索框时用户直接敲下的可打印字符。
+   * SearchInput 监听它完成「聚焦 + 注入」后置回 null。
+   */
+  injectText: string | null;
+}
+
+/**
+ * 搜索框注入信号：与 `clipboardViewState` 解耦，避免 List 对其全量 snapshot
+ * 的副作用（清空选中态 / 关闭预览）被注入字符反复触发。
+ */
+export const clipboardSearchInputState = proxy<ClipboardSearchInputState>({
+  injectText: null,
+});

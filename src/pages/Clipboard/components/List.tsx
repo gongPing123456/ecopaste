@@ -42,7 +42,10 @@ import { useClipboardItems } from "@/hooks/useClipboardItems";
 import { useKeyboardEvent } from "@/hooks/useKeyboardEvent";
 import { useTauriListen } from "@/hooks/useTauriListen";
 import { clipboardStatsState } from "@/stores/clipboardStats";
-import { clipboardViewState } from "@/stores/clipboardView";
+import {
+  clipboardSearchInputState,
+  clipboardViewState,
+} from "@/stores/clipboardView";
 import { settingsState } from "@/stores/settings";
 import type {
   ClipboardAction,
@@ -109,6 +112,7 @@ const List: FC = () => {
   const middleClick = settings.clipboard.content.middleClick;
   const display = settings.clipboard.display;
   const sort = settings.clipboard.content.sort;
+  const typeToSearch = settings.clipboard.search.typeToSearch;
   const redactSecrets = settings.clipboard.sensitive.redactSecrets;
   const quickActions = settings.clipboard.content.itemActions;
   const deleteFavoriteItems = settings.clipboard.content.deleteFavoriteItems;
@@ -588,6 +592,18 @@ const List: FC = () => {
     const eventModifierPressed = isMac ? event.metaKey : event.ctrlKey;
 
     setIsModifierPressed(eventModifierPressed);
+
+    if (
+      typeToSearch &&
+      !eventModifierPressed &&
+      isTypeToSearchKey(event) &&
+      !isEditableTarget(document.activeElement)
+    ) {
+      event.preventDefault();
+      clipboardSearchInputState.injectText = event.key;
+
+      return;
+    }
 
     if (event.key === "Escape") {
       event.preventDefault();
@@ -1351,6 +1367,32 @@ function shouldUseNativeCopy(event: KeyboardEvent) {
   const selection = window.getSelection();
 
   return Boolean(selection && !selection.isCollapsed);
+}
+
+/**
+ * 判断是否应触发「直接输入即可搜索」：仅限能产生文字的可打印单字符键。
+ * 空格是预览键、回车/方向键/退格等是导航键，均不拦截；IME 组合期间的
+ * `key === "Process"`（长度 > 1）也不会命中，避免打断中文输入法。
+ */
+function isTypeToSearchKey(event: KeyboardEvent) {
+  if (event.ctrlKey || event.metaKey || event.altKey) return false;
+  if (event.isComposing) return false;
+  if (event.key === " ") return false;
+
+  return event.key.length === 1;
+}
+
+/**
+ * 判断当前焦点是否落在输入类元素（input / textarea / contentEditable）。
+ */
+function isEditableTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false;
+
+  if (target.isContentEditable) return true;
+
+  const tagName = target.tagName.toLowerCase();
+
+  return tagName === "input" || tagName === "textarea";
 }
 
 const computeItemKey = (index: number, item?: ClipboardItem) => {

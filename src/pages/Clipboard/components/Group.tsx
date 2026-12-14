@@ -47,9 +47,11 @@ interface RangeGroupOption {
   icon: ClipboardGroupIconValue;
 }
 
+type CategoryFilterValue = ClipboardCategory | "all";
+
 interface CategoryGroupOption {
   labelKey: string;
-  value: ClipboardCategory;
+  value: CategoryFilterValue;
   icon: ClipboardGroupIconValue;
 }
 
@@ -74,6 +76,7 @@ const RANGE_GROUP_OPTIONS: RangeGroupOption[] = [
 ];
 
 const CATEGORY_GROUP_OPTIONS: CategoryGroupOption[] = [
+  { icon: "i-lets-icons:layers", labelKey: "groups.all", value: "all" },
   { icon: "i-lets-icons:file-dock", labelKey: "groups.text", value: "text" },
   { icon: "i-lets-icons:img-box", labelKey: "groups.image", value: "image" },
   {
@@ -203,9 +206,15 @@ const Group: FC = () => {
   };
 
   /**
-   * 切换分类；再次点击当前分类时取消。
+   * 切换分类；点击「全部」或再次点击当前分类时回到全部。
    */
-  const toggleCategory = (value: ClipboardCategory) => {
+  const toggleCategory = (value: CategoryFilterValue) => {
+    if (value === "all") {
+      clipboardViewState.category = null;
+
+      return;
+    }
+
     clipboardViewState.category =
       clipboardViewState.category === value ? null : value;
   };
@@ -304,21 +313,18 @@ const Group: FC = () => {
   };
 
   /**
-   * 按方向键在固定分类序列内循环；未选分类时从方向对应的端点进入。
+   * 按方向键在固定分类序列内循环；未选分类时视为停在「全部」。
    */
   const selectAdjacentCategory = (direction: -1 | 1) => {
     const options = CATEGORY_GROUP_OPTIONS.map((option) => {
       return option.value;
     });
     const currentCategory = clipboardViewState.category;
-    const current = currentCategory ? options.indexOf(currentCategory) : -1;
-    const startIndex = direction === 1 ? -1 : options.length;
-    const nextIndex =
-      (current === -1 ? startIndex + direction : current + direction) %
-      options.length;
-    const normalizedIndex = (nextIndex + options.length) % options.length;
+    const current = currentCategory ? options.indexOf(currentCategory) : 0;
+    const nextIndex = (current + direction + options.length) % options.length;
+    const nextValue = options[nextIndex];
 
-    clipboardViewState.category = options[normalizedIndex];
+    clipboardViewState.category = nextValue === "all" ? null : nextValue;
   };
 
   /**
@@ -577,7 +583,7 @@ const Group: FC = () => {
     value,
     icon,
   }: CategoryGroupOption) => {
-    const selected = category === value;
+    const selected = value === "all" ? category === null : category === value;
 
     return renderFilterButton({
       icon,
@@ -597,7 +603,7 @@ const Group: FC = () => {
     selected: boolean;
     showShortcutHint?: boolean;
     type: "category" | "range";
-    value: ClipboardCategory | ClipboardRange;
+    value: CategoryFilterValue | ClipboardRange;
   }) => {
     const { icon, label, selected, showShortcutHint, type, value } = options;
 
@@ -948,9 +954,9 @@ function isRangeGroup(value: unknown): value is ClipboardRange {
 }
 
 /**
- * 判断字符串是否为分类分组值。
+ * 判断字符串是否为分类分组值（包含「全部」及具体类型）。
  */
-function isCategoryGroup(value: unknown): value is ClipboardCategory {
+function isCategoryGroup(value: unknown): value is CategoryFilterValue {
   return CATEGORY_GROUP_OPTIONS.some((option) => {
     return option.value === value;
   });

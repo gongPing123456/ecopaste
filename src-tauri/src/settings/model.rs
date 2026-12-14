@@ -547,6 +547,8 @@ pub struct Search {
     pub default_focus: bool,
     /// 剪贴板窗口隐藏时清空搜索关键词。
     pub clear_on_hide: bool,
+    /// 焦点在列表/其它位置时，直接敲可打印字符自动聚焦搜索框并写入。
+    pub type_to_search: bool,
 }
 
 impl Default for Search {
@@ -554,6 +556,7 @@ impl Default for Search {
         Self {
             default_focus: false,
             clear_on_hide: true,
+            type_to_search: true,
         }
     }
 }

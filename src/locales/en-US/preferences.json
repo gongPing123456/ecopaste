@@ -514,6 +514,10 @@
             "useCountDesc": "Usage Frequency"
           },
           "title": "Default Sort Order"
+        },
+        "typeToSearch": {
+          "description": "Typing characters while the search box is not focused automatically focuses it and starts searching.",
+          "title": "Type to Search"
         }
       },
       "sensitive": {

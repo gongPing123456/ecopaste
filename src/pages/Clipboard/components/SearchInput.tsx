@@ -1,8 +1,10 @@
 import { Input, type InputProps, type InputRef } from "antd";
 import type { ChangeEvent, CompositionEvent, FC } from "react";
 import { useCallback, useEffect, useRef } from "react";
+import { useSnapshot } from "valtio";
 import KeyHint from "@/components/KeyHint";
 import { prepareClipboardWindowEditableFocus } from "@/hooks/useClipboardWindowEditableFocus";
+import { clipboardSearchInputState } from "@/stores/clipboardView";
 
 interface SearchInputProps extends Omit<InputProps, "prefix"> {
   blurToken?: number;
@@ -28,6 +30,7 @@ const SearchInput: FC<SearchInputProps> = (props) => {
 
   const inputRef = useRef<InputRef>(null);
   const composingRef = useRef(false);
+  const injectText = useSnapshot(clipboardSearchInputState).injectText;
 
   /**
    * 聚焦搜索框并选中已有内容，便于直接覆盖输入。
@@ -38,6 +41,36 @@ const SearchInput: FC<SearchInputProps> = (props) => {
     await prepareClipboardWindowEditableFocus();
     inputRef.current?.focus({ cursor: "all" });
   }, []);
+
+  /**
+   * 「直接输入即可搜索」：焦点不在搜索框时用户敲下的首字符由 List 写入
+   * `clipboardSearchInputState.injectText`，这里聚焦后把字符注入搜索框，
+   * 触发原生 input 事件走既有的关键词更新链路（含 IME 保护）。
+   */
+  useEffect(() => {
+    if (injectText === null) return;
+
+    let cancelled = false;
+
+    const inject = async () => {
+      await focusSearch();
+
+      if (cancelled) return;
+
+      const input = inputRef.current?.input;
+      if (!input) return;
+
+      input.focus({ preventScroll: true });
+      document.execCommand("insertText", false, injectText);
+      clipboardSearchInputState.injectText = null;
+    };
+
+    void inject();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [injectText, focusSearch]);
 
   useEffect(() => {
     if (blurToken <= 0) return;
